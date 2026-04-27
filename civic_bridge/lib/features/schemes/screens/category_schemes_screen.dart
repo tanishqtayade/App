@@ -73,103 +73,66 @@ class _CategorySchemesScreenState extends State<CategorySchemesScreen> {
   }
 
   List<_SchemeItem> _schemesForCategory() {
-    if (widget.categoryIcon == Icons.local_hospital) {
-      return const [
-        _SchemeItem(
-          title: 'Ayushman Health Cover',
-          description:
-              'Provides essential medical support for eligible families across India.',
-        ),
-        _SchemeItem(
-          title: 'Maternal Care Support',
-          description:
-              'Helps mothers access safe pregnancy care, nutrition, and follow-up services.',
-        ),
-        _SchemeItem(
-          title: 'Free Medicine Access',
-          description:
-              'Supports low-cost and free medicine availability at public health facilities.',
-        ),
-        _SchemeItem(
-          title: 'Village Health Outreach',
-          description:
-              'Expands doorstep health awareness and basic screening in rural areas.',
-        ),
-      ];
-    }
+    final String selectedCategory = widget.categoryName.trim().toLowerCase();
 
-    if (widget.categoryIcon == Icons.agriculture) {
-      return const [
-        _SchemeItem(
-          title: 'Smart Irrigation Grant',
-          description:
-              'Helps farmers adopt water-saving irrigation tools and modern farm systems.',
-        ),
-        _SchemeItem(
-          title: 'Crop Support Benefit',
-          description:
-              'Provides financial support for eligible crop expenses and seasonal planning.',
-        ),
-        _SchemeItem(
-          title: 'Seed & Fertilizer Aid',
-          description:
-              'Assists small farmers with inputs needed for healthy crop production.',
-        ),
-        _SchemeItem(
-          title: 'Agri Training Program',
-          description:
-              'Offers practical guidance on yields, soil health, and farm productivity.',
-        ),
-      ];
-    }
-
-    if (widget.categoryIcon == Icons.house) {
-      return const [
-        _SchemeItem(
-          title: 'Affordable Home Scheme',
-          description:
-              'Supports eligible families in building safe and stable homes.',
-        ),
-        _SchemeItem(
-          title: 'Rural Housing Aid',
-          description:
-              'Provides housing assistance to improve living conditions in villages.',
-        ),
-        _SchemeItem(
-          title: 'Renovation Grant',
-          description:
-              'Helps households repair and upgrade older homes with basic improvements.',
-        ),
-        _SchemeItem(
-          title: 'Sanitation Upgrade Support',
-          description:
-              'Encourages cleaner, healthier homes with essential sanitation upgrades.',
-        ),
-      ];
-    }
-
-    return const [
-      _SchemeItem(
-        title: 'Scholarship Support',
+    final List<_SchemeItem> allSchemes = <_SchemeItem>[
+      const _SchemeItem(
+        category: 'health',
+      title: 'Ayushman Bharat Yojana (PM-JAY)',
         description:
-            'Helps eligible students continue studies with financial assistance.',
+        'Provides up to ₹5 lakh per family per year for secondary and tertiary care hospitalization.',
       ),
-      _SchemeItem(
-        title: 'Digital Classroom Grant',
+      const _SchemeItem(
+        category: 'health',
+      title: 'Awaz Health Insurance Scheme',
         description:
-            'Supports schools in adopting digital tools and modern learning access.',
+        'Health insurance for migrant workers covering hospitalization support.',
       ),
-      _SchemeItem(
-        title: 'Free Books Program',
+      const _SchemeItem(
+        category: 'agriculture',
+      title: 'PM-KISAN (Pradhan Mantri Kisan Samman Nidhi)',
         description:
-            'Provides learning materials to reduce the cost of school supplies for families.',
+        'Provides ₹6000 per year as minimum income support for eligible farmers.',
       ),
-      _SchemeItem(
-        title: 'Skill Development Pathway',
+      const _SchemeItem(
+        category: 'agriculture',
+      title: 'PM Fasal Bima Yojana (PMFBY)',
         description:
-            'Offers training options that help learners prepare for future work opportunities.',
+        'Crop insurance scheme that helps farmers manage losses from natural calamities and crop damage.',
+      ),
+      const _SchemeItem(
+        category: 'housing',
+      title: 'Pradhan Mantri Awas Yojana (PMAY)',
+        description:
+        'Provides affordable housing support for the urban and rural poor.',
+      ),
+      const _SchemeItem(
+        category: 'housing',
+      title: 'DDA Housing Scheme',
+        description:
+        'Offers flats at discounted rates for lower-income groups.',
+      ),
+      const _SchemeItem(
+        category: 'education',
+      title: 'PM SHRI Schools',
+        description:
+        'Upgrades existing schools to provide high-quality education.',
+      ),
+      const _SchemeItem(
+        category: 'education',
+      title: 'Sukanya Samriddhi Yojana',
+        description:
+        'Saving scheme for girl child education and marriage.',
       ),
     ];
+
+    if (selectedCategory.isEmpty || selectedCategory == 'general') {
+      return allSchemes;
+    }
+
+    return allSchemes
+        .where((scheme) => scheme.category == selectedCategory)
+        .toList();
   }
 
   Future<void> _speakText(String text) async {
@@ -412,8 +375,13 @@ class _CategorySchemesScreenState extends State<CategorySchemesScreen> {
 }
 
 class _SchemeItem {
-  const _SchemeItem({required this.title, required this.description});
+  const _SchemeItem({
+    required this.category,
+    required this.title,
+    required this.description,
+  });
 
+  final String category;
   final String title;
   final String description;
 }

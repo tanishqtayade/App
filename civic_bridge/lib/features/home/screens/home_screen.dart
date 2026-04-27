@@ -1,3 +1,5 @@
+// ignore_for_file: unused_import, unused_element, unused_field, unused_local_variable, unused_default_parameter_value
+
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -5,12 +7,16 @@ import 'package:provider/provider.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/models/scheme.dart';
+import '../../../core/models/user_profile.dart';
 import '../../../core/services/app_language_provider.dart';
+import '../../../core/services/recommendation_engine.dart';
 import '../../../core/services/news_updates_service.dart';
 import '../../../core/services/scheme_api_service.dart';
 import '../../../core/services/scheme_match_service.dart';
 import '../../../core/services/storage_service.dart';
 import '../../../core/services/tts_service.dart';
+import '../../../core/scripts/pdf_to_firestore_pipeline.dart';
 import '../../ai_assistant/widgets/ai_bot_sheet.dart';
 import '../../news/providers/news_updates_provider.dart';
 import '../../notifications/screens/notification_screen.dart';
@@ -54,495 +60,45 @@ class _HomeScreenState extends State<HomeScreen> {
 
   String _searchQuery = '';
   String _selectedDiscoveryCategory = 'All';
-
-  Widget _buildLegacyPageContent() {
-    return Consumer<NewsUpdatesProvider>(
-      builder: (context, newsUpdatesProvider, child) {
-        return FutureBuilder<_RecommendationResult>(
-          future: _recommendationFuture,
-          builder: (context, snapshot) {
-            return CustomScrollView(
-              slivers: [
-                _buildSliverAppBar(newsUpdatesProvider),
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
-                    child: _buildVoiceBox(),
-                  ),
-                ),
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                    child: _buildCategoryChips(),
-                  ),
-                ),
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
-                    child: _buildLatestUpdatesSection(newsUpdatesProvider),
-                  ),
-                ),
-                ..._buildPremiumSchemeSlivers(snapshot),
-              ],
-            );
-          },
-        );
-      },
-    );
-  }
-
-  SliverAppBar _buildSliverAppBar(NewsUpdatesProvider newsUpdatesProvider) {
-    return SliverAppBar(
-      floating: true,
-      pinned: true,
-      snap: true,
-      elevation: 0,
-      scrolledUnderElevation: 0,
-      backgroundColor: Colors.white,
-      foregroundColor: const Color(0xFF0F172A),
-      surfaceTintColor: Colors.white,
-      automaticallyImplyLeading: false,
-      titleSpacing: 16,
-      toolbarHeight: 76,
-      title: const Text(
-        'Hello, Citizen 👋',
-        style: TextStyle(
-          fontSize: 22,
-          fontWeight: FontWeight.w800,
-          color: Color(0xFF0F172A),
-        ),
-      ),
-      actions: [
-        Padding(
-          padding: const EdgeInsets.only(right: 8),
-          child: IconButton(
-            icon: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                const Icon(Icons.notifications_none_rounded),
-                if (newsUpdatesProvider.hasUnreadUpdates)
-                  Positioned(
-                    top: 0,
-                    right: 0,
-                    child: Container(
-                      width: 9,
-                      height: 9,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFDC2626),
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-            tooltip: 'Notifications',
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (context) => const NotificationScreen(),
-                ),
-              );
-            },
-          ),
-        ),
-      ],
-    );
-  }
-
-  List<Widget> _buildPremiumSchemeSlivers(
-    AsyncSnapshot<_RecommendationResult> snapshot,
-  ) {
-    final List<Widget> slivers = <Widget>[
-      SliverToBoxAdapter(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
-          child: Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Curated Schemes',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF0F172A),
-                  ),
-                ),
-              ),
-              if (snapshot.hasData && snapshot.data!.userProfile != null)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF0F7F2),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: const Text(
-                    'Personalized',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF156B3B),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    ];
-
-    if (snapshot.connectionState == ConnectionState.waiting) {
-      slivers.add(
-        const SliverToBoxAdapter(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(16, 0, 16, 24),
-            child: _LoadingSchemeCard(),
-          ),
-        ),
-      );
-      return slivers;
-    }
-
-    if (snapshot.hasError || !snapshot.hasData) {
-      slivers.add(
-        const SliverToBoxAdapter(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(16, 0, 16, 24),
-            child: _EmptySchemeState(
-              message: 'Unable to load schemes right now.',
-            ),
-          ),
-        ),
-      );
-      return slivers;
-    }
-
-    final _RecommendationResult result = snapshot.data!;
-    if (result.userProfile == null) {
-      slivers.add(
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-            child: _EmptySchemeState(
-              message:
-                  'Complete your profile to see personalized scheme matches.',
-              onActionPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (context) => const ProfileScreen(),
-                  ),
-                );
-              },
-              actionLabel: 'Complete Profile',
-            ),
-          ),
-        ),
-      );
-      return slivers;
-    }
-
-    final List<Map<String, dynamic>> matchedSchemes = _filterSchemes(
-      result.matchedSchemes,
-    );
-
-    if (matchedSchemes.isEmpty) {
-      slivers.add(
-        const SliverToBoxAdapter(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(16, 0, 16, 24),
-            child: _EmptySchemeState(
-              message: 'No schemes match your current filters.',
-            ),
-          ),
-        ),
-      );
-      return slivers;
-    }
-
-    slivers.add(
-      SliverPadding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-        sliver: SliverList(
-          delegate: SliverChildBuilderDelegate((context, index) {
-            final Map<String, dynamic> scheme = matchedSchemes[index];
-            final String schemeId = _schemeId(scheme);
-            final SchemeMatchResult matchResult = compareProfileToScheme(
-              profile: result.userProfile,
-              scheme: scheme,
-            );
-
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 14),
-              child: _PremiumSchemeCard(
-                schemeId: schemeId,
-                scheme: scheme,
-                matchResult: matchResult,
-                onWhyPressed: matchResult.isLowMatch
-                    ? () {
-                        showSchemeMatchWhySheet(
-                          context,
-                          schemeName: (scheme['name'] as String?) ?? 'Scheme',
-                          result: matchResult,
-                        );
-                      }
-                    : null,
-              ),
-            );
-          }, childCount: matchedSchemes.length),
-        ),
-      ),
-    );
-
-    return slivers;
-  }
-
-  Widget _buildVoiceBox() {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () => _openAIBotSheet(context),
-        borderRadius: BorderRadius.circular(30),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(30),
-            border: Border.all(color: const Color(0xFFE5EAF2)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.06),
-                blurRadius: 28,
-                offset: const Offset(0, 14),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              const Icon(Icons.search_rounded, color: Color(0xFF64748B)),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Text(
-                  'Ask AI or search schemes in your language...',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: Color(0xFF64748B),
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              InkWell(
-                onTap: () => _openAIBotSheet(context),
-                borderRadius: BorderRadius.circular(999),
-                child: Container(
-                  height: 48,
-                  width: 48,
-                  decoration: BoxDecoration(
-                    color: _primaryColor,
-                    borderRadius: BorderRadius.circular(999),
-                    boxShadow: [
-                      BoxShadow(
-                        color: _primaryColor.withValues(alpha: 0.24),
-                        blurRadius: 16,
-                        offset: const Offset(0, 8),
-                      ),
-                    ],
-                  ),
-                  child: const Icon(
-                    Icons.mic_rounded,
-                    color: Colors.white,
-                    size: 24,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Future<void> _openAIBotSheet(BuildContext context) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => const AIBotSheet(),
-    );
-  }
-
-  Widget _buildSectionHeader(String title) {
-    return Text(
-      title,
-      style: const TextStyle(
-        fontSize: 20,
-        fontWeight: FontWeight.w800,
-        color: Color(0xFF0F172A),
-      ),
-    );
-  }
-
-  Color _matchBadgeColor(SchemeMatchResult result) {
-    if (!result.isProfileAvailable) {
-      return const Color(0xFF64748B);
-    }
-
-    if (result.score >= 80) {
-      return const Color(0xFF15803D);
-    }
-
-    if (result.score >= 50) {
-      return const Color(0xFFD97706);
-    }
-
-    return const Color(0xFFB91C1C);
-  }
-
-  String? _schemePortalUrl(Map<String, dynamic> scheme) {
-    final String? directUrl = _firstNonEmptyString(scheme, <String>[
-      'applicationUrl',
-      'applyUrl',
-      'officialUrl',
-      'websiteUrl',
-      'portalUrl',
-    ]);
-
-    if (directUrl != null) {
-      return directUrl;
-    }
-
-    final String name = (scheme['name'] as String?)?.toLowerCase() ?? '';
-    if (name.contains('pm kisan')) {
-      return 'https://pmkisan.gov.in/';
-    }
-    if (name.contains('ayushman bharat')) {
-      return 'https://beneficiary.nha.gov.in/';
-    }
-    if (name.contains('pmay') || name.contains('awas')) {
-      return 'https://pmaymis.gov.in/';
-    }
-
-    return null;
-  }
-
-  String? _firstNonEmptyString(Map<String, dynamic> source, List<String> keys) {
-    for (final String key in keys) {
-      final String value = source[key]?.toString().trim() ?? '';
-      if (value.isNotEmpty) {
-        return value;
-      }
-    }
-
-    return null;
-  }
-
-  Future<void> _openOfficialSchemePortal(Map<String, dynamic> scheme) async {
-    final String? url = _schemePortalUrl(scheme);
-    if (url == null || url.trim().isEmpty) {
-      if (!mounted) {
-        return;
-      }
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Official application link is not available yet.'),
-        ),
-      );
-      return;
-    }
-
-    final bool launched = await launchUrl(
-      Uri.parse(url),
-      mode: LaunchMode.externalApplication,
-    );
-
-    if (!launched && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Unable to open the official portal.')),
-      );
-    }
-  }
-
-  final List<_SchemeCategory> _categories = const [
+  List<Map<String, dynamic>> _searchableSchemes = governmentSchemes
+      .map((Scheme scheme) => scheme.toMap())
+      .toList(growable: false);
+  final List<_SchemeCategory> _categories = const <_SchemeCategory>[
     _SchemeCategory(
-      titles: {
+      titles: <String, String>{
         'en': 'Health',
         'hi': 'स्वास्थ्य',
         'mr': 'आरोग्य',
-        'bn': 'স্বাস্থ্য',
-        'te': 'ఆరోగ్యం',
-        'ta': 'சுகாதாரம்',
-        'gu': 'આરોગ્ય',
-        'kn': 'ಆರೋಗ್ಯ',
-        'ml': 'ആരോഗ്യം',
-        'or': 'ସ୍ୱାସ୍ଥ୍ୟ',
-        'pa': 'ਸਿਹਤ',
-        'as': 'স্বাস্থ্য',
-        'ur': 'صحت',
       },
       icon: Icons.local_hospital_rounded,
       imageUrl:
           'https://images.unsplash.com/photo-1576091160550-2173dba999ef?auto=format&fit=crop&w=1200&q=80',
     ),
     _SchemeCategory(
-      titles: {
+      titles: <String, String>{
         'en': 'Agriculture',
         'hi': 'कृषि',
         'mr': 'कृषी',
-        'bn': 'কৃষি',
-        'te': 'వ్యవసాయం',
-        'ta': 'விவசாயம்',
-        'gu': 'કૃષિ',
-        'kn': 'ಕೃಷಿ',
-        'ml': 'കൃഷി',
-        'or': 'କୃଷି',
-        'pa': 'ਖੇਤੀਬਾੜੀ',
-        'as': 'কৃষি',
-        'ur': 'زراعت',
       },
       icon: Icons.agriculture_rounded,
       imageUrl:
           'https://images.unsplash.com/photo-1500595046743-cd271d694d30?auto=format&fit=crop&w=1200&q=80',
     ),
     _SchemeCategory(
-      titles: {
+      titles: <String, String>{
         'en': 'Housing',
         'hi': 'आवास',
         'mr': 'गृहनिर्माण',
-        'bn': 'আবাসন',
-        'te': 'గృహ',
-        'ta': 'வீட்டுவசதி',
-        'gu': 'આવાસ',
-        'kn': 'ವಸತಿ',
-        'ml': 'പാർപ്പിടം',
-        'or': 'ଗୃହ',
-        'pa': 'ਰਿਹਾਇਸ਼',
-        'as': 'আৱাস',
-        'ur': 'ہاؤسنگ',
       },
       icon: Icons.house_rounded,
       imageUrl:
           'https://images.unsplash.com/photo-1560518883-ce09059eeffa?auto=format&fit=crop&w=1200&q=80',
     ),
     _SchemeCategory(
-      titles: {
+      titles: <String, String>{
         'en': 'Education',
         'hi': 'शिक्षा',
         'mr': 'शिक्षण',
-        'bn': 'শিক্ষা',
-        'te': 'విద్య',
-        'ta': 'கல்வி',
-        'gu': 'શિક્ષણ',
-        'kn': 'ಶಿಕ್ಷಣ',
-        'ml': 'വിദ്യാഭ്യാസം',
-        'or': 'ଶିକ୍ଷା',
-        'pa': 'ਸਿੱਖਿਆ',
-        'as': 'শিক্ষা',
-        'ur': 'تعلیم',
       },
       icon: Icons.school_rounded,
       imageUrl:
@@ -550,22 +106,23 @@ class _HomeScreenState extends State<HomeScreen> {
     ),
   ];
 
-  final List<_DiscoveryCategoryFilter> _discoveryFilters = const [
+  final List<_DiscoveryCategoryFilter> _discoveryFilters =
+      const <_DiscoveryCategoryFilter>[
     _DiscoveryCategoryFilter(label: 'All', keywords: <String>[]),
     _DiscoveryCategoryFilter(
-      label: '🚜 Farming',
+      label: 'Farming',
       keywords: <String>['agriculture', 'farming', 'farmer', 'kisan', 'crop'],
     ),
     _DiscoveryCategoryFilter(
-      label: '📚 Education',
+      label: 'Education',
       keywords: <String>['education', 'school', 'college', 'scholarship'],
     ),
     _DiscoveryCategoryFilter(
-      label: '🏥 Health',
+      label: 'Health',
       keywords: <String>['health', 'medical', 'hospital', 'ayushman'],
     ),
     _DiscoveryCategoryFilter(
-      label: '👩 Women',
+      label: 'Women',
       keywords: <String>[
         'women',
         'woman',
@@ -600,11 +157,14 @@ class _HomeScreenState extends State<HomeScreen> {
       return const _RecommendationResult(
         userProfile: null,
         matchedSchemes: <Map<String, dynamic>>[],
+        allSchemes: <Map<String, dynamic>>[],
       );
     }
 
     final List<Map<String, dynamic>> allSchemes = await SchemeApiService()
         .fetchSchemes(profile);
+    _searchableSchemes = allSchemes;
+
     final List<Map<String, dynamic>> matchedSchemes = getMatchedSchemes(
       allSchemes,
       profile,
@@ -613,6 +173,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return _RecommendationResult(
       userProfile: profile,
       matchedSchemes: matchedSchemes,
+      allSchemes: allSchemes,
     );
   }
 
@@ -710,6 +271,66 @@ class _HomeScreenState extends State<HomeScreen> {
     await TtsService().speak(text);
   }
 
+  List<String> _searchSuggestions() {
+    final String query = _searchQuery.trim().toLowerCase();
+    if (query.isEmpty) {
+      return <String>[];
+    }
+
+    return _searchableSchemes
+        .where((Map<String, dynamic> scheme) {
+          final String searchableText = _schemeSearchText(scheme);
+          return searchableText.contains(query);
+        })
+        .map((Map<String, dynamic> scheme) => (scheme['name'] as String?) ?? '')
+        .where((String name) => name.trim().isNotEmpty)
+        .take(8)
+        .toList(growable: false);
+  }
+
+  Scheme _schemeFromSuggestion(String suggestedName) {
+    final String normalizedName = suggestedName.trim().toLowerCase();
+
+    for (final Map<String, dynamic> scheme in _searchableSchemes) {
+      final String schemeName =
+          (scheme['name'] as String?)?.trim().toLowerCase() ?? '';
+      if (schemeName == normalizedName) {
+        return Scheme.fromMap(scheme);
+      }
+    }
+
+    return _findGovernmentSchemeByName(suggestedName);
+  }
+
+  Future<void> _openSuggestedScheme(String suggestedName) async {
+    final Scheme realScheme = _schemeFromSuggestion(suggestedName);
+    final Map<String, dynamic>? profile = await _profileFuture;
+    final SchemeMatchResult matchResult = compareProfileToScheme(
+      profile: profile,
+      scheme: realScheme.toMap(),
+    );
+
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {
+      _searchController.text = realScheme.name;
+      _searchController.selection = TextSelection.fromPosition(
+        TextPosition(offset: realScheme.name.length),
+      );
+      _searchQuery = realScheme.name;
+    });
+
+    FocusScope.of(context).unfocus();
+
+    await showSchemeDetailSheet(
+      context,
+      scheme: realScheme.toMap(),
+      matchResult: matchResult,
+    );
+  }
+
   String _localizedTitle(_SchemeCategory category) {
     return category.titles[_currentLanguageCode] ?? category.titles['en'] ?? '';
   }
@@ -720,6 +341,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final String category = (scheme['category'] as String?) ?? '';
     final String benefit = (scheme['benefit'] as String?) ?? '';
     final String deadline = (scheme['deadline'] as String?) ?? '';
+    final List<String> searchTags = _stringListFrom(
+      scheme['search_tags'] ?? scheme['searchTags'] ?? scheme['tags'],
+    );
 
     return <String>[
       name,
@@ -727,7 +351,33 @@ class _HomeScreenState extends State<HomeScreen> {
       category,
       benefit,
       deadline,
+      ...searchTags,
     ].where((String value) => value.trim().isNotEmpty).join(' ').toLowerCase();
+  }
+
+  List<String> _stringListFrom(dynamic value) {
+    if (value == null) {
+      return <String>[];
+    }
+
+    if (value is Iterable) {
+      return value
+          .whereType<Object>()
+          .map((Object item) => item.toString().trim())
+          .where((String item) => item.isNotEmpty)
+          .toList(growable: false);
+    }
+
+    final String rawValue = value.toString().trim();
+    if (rawValue.isEmpty) {
+      return <String>[];
+    }
+
+    return rawValue
+        .split(',')
+        .map((String item) => item.trim())
+        .where((String item) => item.isNotEmpty)
+        .toList(growable: false);
   }
 
   String _schemeId(Map<String, dynamic> scheme) {
@@ -1148,6 +798,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildSearchBar() {
+    final List<String> suggestions = _searchSuggestions();
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -1162,47 +814,110 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-      child: TextField(
-        controller: _searchController,
-        onChanged: (value) {
-          setState(() {
-            _searchQuery = value;
-          });
-        },
-        decoration: InputDecoration(
-          hintText: 'Search schemes, benefits, or categories...',
-          prefixIcon: const Icon(Icons.search_rounded),
-          suffixIcon: IconButton(
-            onPressed: _toggleVoiceSearch,
-            tooltip: 'Voice search',
-            icon: Icon(
-              _isListeningForSearch
-                  ? Icons.mic_rounded
-                  : Icons.mic_none_rounded,
-              color: _isListeningForSearch
-                  ? const Color(0xFFB91C1C)
-                  : _primaryColor,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: _searchController,
+            onChanged: (value) {
+              setState(() {
+                _searchQuery = value;
+              });
+            },
+            decoration: InputDecoration(
+              hintText: 'Search schemes, benefits, or categories...',
+              prefixIcon: const Icon(Icons.search_rounded),
+              suffixIcon: IconButton(
+                onPressed: _toggleVoiceSearch,
+                tooltip: 'Voice search',
+                icon: Icon(
+                  _isListeningForSearch
+                      ? Icons.mic_rounded
+                      : Icons.mic_none_rounded,
+                  color: _isListeningForSearch
+                      ? const Color(0xFFB91C1C)
+                      : _primaryColor,
+                ),
+              ),
+              filled: true,
+              fillColor: const Color(0xFFF8FAFC),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(18),
+                borderSide: BorderSide(color: Colors.grey.shade200),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(18),
+                borderSide: BorderSide(color: Colors.grey.shade200),
+              ),
+              focusedBorder: const OutlineInputBorder(
+                borderRadius: BorderRadius.all(Radius.circular(18)),
+                borderSide: BorderSide(color: _primaryColor, width: 1.2),
+              ),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 14,
+              ),
             ),
           ),
-          filled: true,
-          fillColor: const Color(0xFFF8FAFC),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(18),
-            borderSide: BorderSide(color: Colors.grey.shade200),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(18),
-            borderSide: BorderSide(color: Colors.grey.shade200),
-          ),
-          focusedBorder: const OutlineInputBorder(
-            borderRadius: BorderRadius.all(Radius.circular(18)),
-            borderSide: BorderSide(color: _primaryColor, width: 1.2),
-          ),
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 14,
-          ),
-        ),
+          if (_searchQuery.trim().isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: const Color(0xFFE5EAF2)),
+              ),
+              child: suggestions.isEmpty
+                  ? const Padding(
+                      padding: EdgeInsets.all(14),
+                      child: Text(
+                        'No matching government schemes found.',
+                        style: TextStyle(
+                          color: Color(0xFF64748B),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    )
+                  : ListView.separated(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      itemCount: suggestions.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        final String suggestionName = suggestions[index];
+                        return ListTile(
+                          dense: true,
+                          title: Text(
+                            suggestionName,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF0F172A),
+                            ),
+                          ),
+                          subtitle: Text(
+                            'Open official portal',
+                            style: TextStyle(
+                              color: Colors.blueGrey.shade600,
+                              fontSize: 12,
+                            ),
+                          ),
+                          trailing: const Icon(
+                            Icons.open_in_new_rounded,
+                            size: 18,
+                            color: _primaryColor,
+                          ),
+                          onTap: () async {
+                            await _openSuggestedScheme(suggestionName);
+                          },
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -1337,8 +1052,13 @@ class _HomeScreenState extends State<HomeScreen> {
               );
             }
 
+            if (_searchQuery.trim().isEmpty &&
+                _selectedDiscoveryCategory == 'All') {
+              return const SizedBox.shrink();
+            }
+
             final List<Map<String, dynamic>> matchedSchemes = _filterSchemes(
-              snapshot.data!.matchedSchemes,
+              snapshot.data!.allSchemes,
             );
 
             if (matchedSchemes.isEmpty) {
@@ -1413,9 +1133,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   category: category,
                   deadline: deadline,
                   onTap: () async {
+                    final Scheme realScheme = Scheme.fromMap(scheme);
                     await showSchemeDetailSheet(
                       context,
-                      scheme: scheme,
+                      scheme: realScheme.toMap(),
                       matchResult: matchResult,
                     );
                   },
@@ -1469,7 +1190,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     crossAxisCount: 2,
                     crossAxisSpacing: 16,
                     mainAxisSpacing: 16,
-                    childAspectRatio: 0.88,
+                    childAspectRatio: 0.82,
                   ),
                   itemBuilder: (context, index) {
                     final _SchemeCategory category = _categories[index];
@@ -1481,7 +1202,9 @@ class _HomeScreenState extends State<HomeScreen> {
                           context,
                           MaterialPageRoute(
                             builder: (context) => CategorySchemesScreen(
-                              categoryName: _localizedTitle(category),
+                              categoryName:
+                                  category.titles['en'] ??
+                                  _localizedTitle(category),
                               currentLangCode: _currentLanguageCode,
                               categoryIcon: category.icon,
                             ),
@@ -1658,7 +1381,7 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Expanded(
               child: Text(
-                'Recommended Schemes',
+                  'Recommended for You',
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.w600,
                   color: const Color(0xFF0F172A),
@@ -1667,7 +1390,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             _VoiceDotButton(
               onPressed: () async {
-                await _speak('Recommended Schemes');
+                await _speak('Recommended for You');
               },
             ),
           ],
@@ -1804,51 +1527,51 @@ class _HomeScreenState extends State<HomeScreen> {
               );
             }
 
-            return SizedBox(
-              height: 198,
-              child: ListView.builder(
-                scrollDirection: Axis.horizontal,
-                itemCount: matchedSchemes.length,
-                itemBuilder: (context, index) {
-                  final Map<String, dynamic> scheme = matchedSchemes[index];
-                  final String schemeId = _schemeId(scheme);
-                  final SchemeMatchResult matchResult = compareProfileToScheme(
-                    profile: result.userProfile,
-                    scheme: scheme,
-                  );
-                  final String schemeName =
-                      (scheme['name'] as String?) ?? 'Scheme';
-                  final String schemeDescription =
-                      (scheme['description'] as String?) ??
-                      'No description available.';
+            return ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: matchedSchemes.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 12),
+              itemBuilder: (context, index) {
+                final Map<String, dynamic> scheme = matchedSchemes[index];
+                final String schemeId = _schemeId(scheme);
+                final SchemeMatchResult matchResult = compareProfileToScheme(
+                  profile: result.userProfile,
+                  scheme: scheme,
+                );
+                final String schemeName =
+                    (scheme['name'] as String?) ?? 'Scheme';
+                final String schemeDescription =
+                    (scheme['description'] as String?) ??
+                    'No description available.';
 
-                  return _RecommendedSchemeCard(
-                    schemeId: schemeId,
-                    matchResult: matchResult,
-                    name: schemeName,
-                    description: schemeDescription,
-                    onTap: () async {
-                      await showSchemeDetailSheet(
-                        context,
-                        scheme: scheme,
-                        matchResult: matchResult,
-                      );
-                    },
-                    onWhyPressed: matchResult.isLowMatch
-                        ? () {
-                            showSchemeMatchWhySheet(
-                              context,
-                              schemeName: schemeName,
-                              result: matchResult,
-                            );
-                          }
-                        : null,
-                    onSpeak: () async {
-                      await _speak(schemeName);
-                    },
-                  );
-                },
-              ),
+                return _RecommendedSchemeCard(
+                  schemeId: schemeId,
+                  matchResult: matchResult,
+                  name: schemeName,
+                  description: schemeDescription,
+                  onTap: () async {
+                    final Scheme realScheme = Scheme.fromMap(scheme);
+                    await showSchemeDetailSheet(
+                      context,
+                      scheme: realScheme.toMap(),
+                      matchResult: matchResult,
+                    );
+                  },
+                  onWhyPressed: matchResult.isLowMatch
+                      ? () {
+                          showSchemeMatchWhySheet(
+                            context,
+                            schemeName: schemeName,
+                            result: matchResult,
+                          );
+                        }
+                      : null,
+                  onSpeak: () async {
+                    await _speak(schemeName);
+                  },
+                );
+              },
             );
           },
         ),
@@ -1859,17 +1582,52 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     if (widget.embeddedInDashboard) {
-      return Container(color: _backgroundColor, child: _buildPageContent());
+      return Stack(
+        children: [
+          Container(color: _backgroundColor, child: _buildPageContent()),
+          Positioned(
+            right: 16,
+            bottom: 16,
+            child: SafeArea(
+              child: _buildSeedFirestoreButton(
+                heroTag: 'admin_pipeline_btn',
+              ),
+            ),
+          ),
+        ],
+      );
     }
 
     return Scaffold(
       backgroundColor: _backgroundColor,
       body: _buildPageContent(),
+      floatingActionButton: _buildSeedFirestoreButton(
+        heroTag: 'main_fab',
+      ),
+    );
+  }
+
+  Widget _buildSeedFirestoreButton({required String heroTag}) {
+    return FloatingActionButton.extended(
+      heroTag: heroTag,
+      onPressed: () async {
+        await PdfToFirestorePipeline.run(
+          geminiApiKey: const String.fromEnvironment(
+            'GEMINI_KEY',
+            defaultValue: '',
+          ),
+        );
+      },
+      icon: const Icon(Icons.cloud_upload_rounded),
+      label: const Text('Process PDF'),
     );
   }
 }
 
-String? _firstNonEmptyString(Map<String, dynamic> source, List<String> keys) {
+String? _firstNonEmptyStringFromScheme(
+  Map<String, dynamic> source,
+  List<String> keys,
+) {
   for (final String key in keys) {
     final String value = source[key]?.toString().trim() ?? '';
     if (value.isNotEmpty) {
@@ -1969,10 +1727,12 @@ class _RecommendationResult {
   const _RecommendationResult({
     required this.userProfile,
     required this.matchedSchemes,
+    required this.allSchemes,
   });
 
   final Map<String, dynamic>? userProfile;
   final List<Map<String, dynamic>> matchedSchemes;
+  final List<Map<String, dynamic>> allSchemes;
 }
 
 class _DiscoveryCategoryFilter {
@@ -2059,29 +1819,25 @@ class _DiscoverySchemeCard extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Flexible(
-                                child: Text(
-                                  name,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w800,
-                                    color: Color(0xFF0F172A),
-                                  ),
+                              Text(
+                                name,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF0F172A),
                                 ),
                               ),
                               const SizedBox(height: 4),
-                              Flexible(
-                                child: Text(
-                                  category,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: Color(0xFF64748B),
-                                    fontWeight: FontWeight.w600,
-                                  ),
+                              Text(
+                                category,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: Color(0xFF64748B),
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ],
@@ -2199,7 +1955,7 @@ class _SchemeCategoryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AspectRatio(
-      aspectRatio: 0.92,
+      aspectRatio: 0.84,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -2235,7 +1991,7 @@ class _SchemeCategoryCard extends StatelessWidget {
                             alignment: Alignment.center,
                             child: const Icon(
                               Icons.school,
-                              size: 40,
+                              size: 54,
                               color: Colors.blue,
                             ),
                           );
@@ -2280,7 +2036,7 @@ class _SchemeCategoryCard extends StatelessWidget {
                                 children: [
                                   Icon(
                                     category.icon,
-                                    size: 15,
+                                    size: 18,
                                     color: Colors.white,
                                   ),
                                   const SizedBox(width: 6),
@@ -2306,7 +2062,7 @@ class _SchemeCategoryCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 20,
+                            fontSize: 21,
                             fontWeight: FontWeight.w800,
                             height: 1.05,
                           ),
@@ -2375,79 +2131,75 @@ class _RecommendedSchemeCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(22),
               side: BorderSide(color: Colors.grey.shade200),
             ),
-            child: SizedBox(
-              height: 244,
-              child: Stack(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.all(18),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          height: 56,
-                          width: 56,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFFF0F7F2),
-                            borderRadius: BorderRadius.all(Radius.circular(18)),
-                          ),
-                          child: const Icon(
-                            Icons.receipt_long_rounded,
-                            color: _HomeScreenState._primaryColor,
-                            size: 30,
-                          ),
+            child: Stack(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        height: 56,
+                        width: 56,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFF0F7F2),
+                          borderRadius: BorderRadius.all(Radius.circular(18)),
                         ),
-                        const SizedBox(height: 14),
-                        Text(
-                          name,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF0F172A),
-                            height: 1.25,
-                          ),
+                        child: const Icon(
+                          Icons.receipt_long_rounded,
+                          color: _HomeScreenState._primaryColor,
+                          size: 30,
                         ),
-                        const SizedBox(height: 8),
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: SchemeMatchSummary(
-                            result: matchResult,
-                            onWhyPressed: onWhyPressed,
-                          ),
+                      ),
+                      const SizedBox(height: 14),
+                      Text(
+                        name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF0F172A),
+                          height: 1.25,
                         ),
-                        const SizedBox(height: 8),
-                        Expanded(
-                          child: Text(
-                            description,
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: Colors.blueGrey.shade600,
-                              height: 1.4,
-                            ),
-                          ),
+                      ),
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: SchemeMatchSummary(
+                          result: matchResult,
+                          onWhyPressed: onWhyPressed,
                         ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        description,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Colors.blueGrey.shade600,
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
                   ),
-                  Positioned(
-                    top: 10,
-                    right: 10,
-                    child: _SchemeCardActions(
-                      isSaved: isSaved,
-                      onBookmarkToggle: () async {
-                        await context.read<SavedSchemesProvider>().toggleScheme(
-                          schemeId,
-                        );
-                      },
-                      onSpeak: onSpeak,
-                    ),
+                ),
+                Positioned(
+                  top: 10,
+                  right: 10,
+                  child: _SchemeCardActions(
+                    isSaved: isSaved,
+                    onBookmarkToggle: () async {
+                      await context.read<SavedSchemesProvider>().toggleScheme(
+                        schemeId,
+                      );
+                    },
+                    onSpeak: onSpeak,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
@@ -2589,12 +2341,14 @@ class _PremiumSchemeCard extends StatelessWidget {
     required this.schemeId,
     required this.scheme,
     required this.matchResult,
+    required this.matchPercentage,
     required this.onWhyPressed,
   });
 
   final String schemeId;
   final Map<String, dynamic> scheme;
   final SchemeMatchResult matchResult;
+  final double matchPercentage;
   final VoidCallback? onWhyPressed;
 
   @override
@@ -2614,9 +2368,10 @@ class _PremiumSchemeCard extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: () {
+          final Scheme realScheme = Scheme.fromMap(scheme);
           showSchemeDetailSheet(
             context,
-            scheme: scheme,
+            scheme: realScheme.toMap(),
             matchResult: matchResult,
           );
         },
@@ -2696,7 +2451,7 @@ class _PremiumSchemeCard extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(999),
                               ),
                               child: Text(
-                                matchResult.badgeLabel,
+                                '${matchPercentage.toStringAsFixed(0)}% Match',
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w800,
@@ -2808,7 +2563,7 @@ class _PremiumSchemeCard extends StatelessWidget {
                   width: double.infinity,
                   child: ElevatedButton(
                     onPressed: () async {
-                      await _openOfficialSchemePortal(context, scheme);
+                      await _openOfficialSchemePortalFromCard(context, scheme);
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: _HomeScreenState._primaryColor,
@@ -2864,15 +2619,9 @@ class _LoadingSchemeCard extends StatelessWidget {
 }
 
 class _EmptySchemeState extends StatelessWidget {
-  const _EmptySchemeState({
-    required this.message,
-    this.onActionPressed,
-    this.actionLabel,
-  });
+  const _EmptySchemeState({required this.message});
 
   final String message;
-  final VoidCallback? onActionPressed;
-  final String? actionLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -2910,24 +2659,6 @@ class _EmptySchemeState extends StatelessWidget {
               fontWeight: FontWeight.w600,
             ),
           ),
-          if (onActionPressed != null && actionLabel != null) ...[
-            const SizedBox(height: 12),
-            ElevatedButton(
-              onPressed: onActionPressed,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: _HomeScreenState._primaryColor,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 18,
-                  vertical: 12,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
-              child: Text(actionLabel!),
-            ),
-          ],
         ],
       ),
     );
@@ -3027,11 +2758,32 @@ class _VoiceDotButton extends StatelessWidget {
   }
 }
 
-Future<void> _openOfficialSchemePortal(
+Scheme _findGovernmentSchemeByName(String name) {
+  final String normalizedName = name.trim().toLowerCase();
+
+  for (final Scheme scheme in governmentSchemes) {
+    final String schemeName = scheme.name.trim().toLowerCase();
+    if (schemeName == normalizedName) {
+      return scheme;
+    }
+  }
+
+  for (final Scheme scheme in governmentSchemes) {
+    final String schemeName = scheme.name.trim().toLowerCase();
+    if (schemeName.contains(normalizedName) ||
+        normalizedName.contains(schemeName)) {
+      return scheme;
+    }
+  }
+
+  return governmentSchemes.first;
+}
+
+Future<void> _openOfficialSchemePortalFromCard(
   BuildContext context,
   Map<String, dynamic> scheme,
 ) async {
-  final String? url = _resolveOfficialSchemePortalUrl(scheme);
+  final String? url = _resolveOfficialSchemePortalUrlFromCard(scheme);
   if (url == null || url.trim().isEmpty) {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
@@ -3053,8 +2805,8 @@ Future<void> _openOfficialSchemePortal(
   }
 }
 
-String? _resolveOfficialSchemePortalUrl(Map<String, dynamic> scheme) {
-  final String? directUrl = _firstNonEmptyString(scheme, <String>[
+String? _resolveOfficialSchemePortalUrlFromCard(Map<String, dynamic> scheme) {
+  final String? directUrl = _firstNonEmptyStringFromScheme(scheme, <String>[
     'applicationUrl',
     'applyUrl',
     'officialUrl',

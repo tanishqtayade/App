@@ -1,11 +1,30 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/models/scheme.dart';
 import '../../../core/services/scheme_api_service.dart';
 import '../../../core/services/scheme_match_service.dart';
 import '../../../core/services/storage_service.dart';
 import '../../home/widgets/scheme_detail_sheet.dart';
 import '../providers/saved_schemes_provider.dart';
+
+Scheme _resolveGovernmentScheme(Map<String, dynamic> scheme) {
+  final String schemeName =
+      (scheme['name'] as String?)?.trim().toLowerCase() ?? '';
+  final String schemeCategory =
+      (scheme['category'] as String?)?.trim().toLowerCase() ?? '';
+
+  for (final Scheme candidate in governmentSchemes) {
+    final String candidateName = candidate.name.trim().toLowerCase();
+    final String candidateCategory = candidate.category.trim().toLowerCase();
+
+    if (candidateName == schemeName || candidateCategory == schemeCategory) {
+      return candidate;
+    }
+  }
+
+  return governmentSchemes.first;
+}
 
 class SavedSchemesScreen extends StatefulWidget {
   const SavedSchemesScreen({super.key});
@@ -104,9 +123,10 @@ class _SavedSchemesScreenState extends State<SavedSchemesScreen> {
                 category: category,
                 deadline: deadline,
                 onTap: () async {
+                  final Scheme realScheme = _resolveGovernmentScheme(scheme);
                   await showSchemeDetailSheet(
                     context,
-                    scheme: scheme,
+                    scheme: realScheme.toMap(),
                     matchResult: matchResult,
                   );
                 },

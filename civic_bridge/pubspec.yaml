@@ -52,6 +52,9 @@ dependencies:
   # NEW MAP DEPENDENCIES:
   flutter_map: ^6.1.0
   latlong2: ^0.9.0
+  firebase_core: ^4.7.0
+  cloud_firestore: ^6.3.0
+  syncfusion_flutter_pdf: ^33.2.3
 
 dev_dependencies:
   flutter_test:
@@ -77,6 +80,7 @@ flutter:
 
   assets:
     - assets/translations/
+    - assets/Raus-PRE-COMPASS-2025-GOVERNMENT-SCHEMES.pdf
 
   # To add assets to your application, add an assets section, like this:
   # assets:

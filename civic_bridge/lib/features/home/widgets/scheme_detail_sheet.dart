@@ -16,13 +16,19 @@ Future<void> showSchemeDetailSheet(
       borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
     ),
     builder: (BuildContext sheetContext) {
-      return _SchemeDetailSheet(scheme: scheme, matchResult: matchResult);
+      return _SchemeDetailSheet(
+        scheme: scheme,
+        matchResult: matchResult,
+      );
     },
   );
 }
 
 class _SchemeDetailSheet extends StatelessWidget {
-  const _SchemeDetailSheet({required this.scheme, required this.matchResult});
+  const _SchemeDetailSheet({
+    required this.scheme,
+    required this.matchResult,
+  });
 
   final Map<String, dynamic> scheme;
   final SchemeMatchResult? matchResult;
@@ -33,9 +39,13 @@ class _SchemeDetailSheet extends StatelessWidget {
     final String category = (scheme['category'] as String?) ?? 'General';
     final String description =
         (scheme['description'] as String?) ?? 'No description available.';
-    final String benefit = (scheme['benefit'] as String?) ?? 'Not listed';
+    final String offersText = _firstNonEmptyString(scheme, <String>[
+          'description',
+          'benefit',
+        ]) ??
+        'Details not available at this time.';
     final String? deadline = scheme['deadline'] as String?;
-    final String? applicationUrl = _resolveApplicationUrl(scheme);
+    final String? officialUrl = _resolveApplicationUrl(scheme);
     final bool hasDeadline = deadline != null && deadline.trim().isNotEmpty;
 
     return SafeArea(
@@ -122,7 +132,7 @@ class _SchemeDetailSheet extends StatelessWidget {
                     _SectionCard(
                       title: 'What it offers',
                       child: Text(
-                        benefit,
+                        offersText,
                         style: const TextStyle(
                           fontSize: 14,
                           height: 1.5,
@@ -138,14 +148,12 @@ class _SchemeDetailSheet extends StatelessWidget {
                         children: [
                           _DetailRow(
                             label: 'Deadline',
-                            value: hasDeadline
-                                ? deadline!
-                                : 'Deadline not listed',
+                            value: hasDeadline ? deadline : 'Deadline not listed',
                           ),
                           const SizedBox(height: 10),
                           _DetailRow(
                             label: 'Official portal',
-                            value: applicationUrl ?? 'Not available',
+                            value: officialUrl ?? 'Not available',
                           ),
                         ],
                       ),
@@ -161,29 +169,43 @@ class _SchemeDetailSheet extends StatelessWidget {
               child: SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
-                  onPressed: applicationUrl == null
-                      ? null
-                      : () async {
-                          final bool launched = await _launchOfficialPortal(
-                            applicationUrl,
-                          );
-                          if (!context.mounted) {
-                            return;
-                          }
+                  onPressed: () async {
+                    try {
+                      final String url =
+                          _firstNonEmptyString(scheme, <String>[
+                                'officialUrl',
+                                'applicationUrl',
+                                'applyUrl',
+                                'websiteUrl',
+                                'portalUrl',
+                              ]) ??
+                          'https://www.myscheme.gov.in/';
+                      final Uri? uri = Uri.tryParse(url);
 
-                          if (launched) {
-                            Navigator.of(context).pop();
-                            return;
-                          }
+                      if (uri == null) {
+                        throw FormatException('Invalid URL');
+                      }
 
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'Unable to open the official government portal.',
-                              ),
-                            ),
-                          );
-                        },
+                      final bool launched = await launchUrl(
+                        uri,
+                        mode: LaunchMode.externalApplication,
+                      );
+
+                      if (!launched) {
+                        throw Exception('Launch failed');
+                      }
+                    } catch (_) {
+                      if (!context.mounted) {
+                        return;
+                      }
+
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Could not open the website.'),
+                        ),
+                      );
+                    }
+                  },
                   style: FilledButton.styleFrom(
                     backgroundColor: const Color(0xFF156B3B),
                     foregroundColor: Colors.white,
@@ -209,9 +231,9 @@ class _SchemeDetailSheet extends StatelessWidget {
 
   String? _resolveApplicationUrl(Map<String, dynamic> scheme) {
     final String? directUrl = _firstNonEmptyString(scheme, <String>[
+      'officialUrl',
       'applicationUrl',
       'applyUrl',
-      'officialUrl',
       'websiteUrl',
       'portalUrl',
     ]);
@@ -234,7 +256,10 @@ class _SchemeDetailSheet extends StatelessWidget {
     return null;
   }
 
-  String? _firstNonEmptyString(Map<String, dynamic> source, List<String> keys) {
+  String? _firstNonEmptyString(
+    Map<String, dynamic> source,
+    List<String> keys,
+  ) {
     for (final String key in keys) {
       final String value = source[key]?.toString().trim() ?? '';
       if (value.isNotEmpty) {
@@ -245,10 +270,6 @@ class _SchemeDetailSheet extends StatelessWidget {
     return null;
   }
 
-  Future<bool> _launchOfficialPortal(String url) async {
-    final Uri uri = Uri.parse(url);
-    return launchUrl(uri, mode: LaunchMode.externalApplication);
-  }
 }
 
 class _SectionCard extends StatelessWidget {

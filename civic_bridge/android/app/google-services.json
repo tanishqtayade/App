@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "748054205936",
+    "project_id": "civic-bridge-2",
+    "storage_bucket": "civic-bridge-2.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:748054205936:android:4d53e7b2e1cc14e116f935",
+        "android_client_info": {
+          "package_name": "com.example.civic_bridge"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBEcJXaHiRH5KN6lYHZbIB20GkfzpzflIA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

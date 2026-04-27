@@ -2,9 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/models/scheme.dart';
 import '../../../core/services/scheme_api_service.dart';
 import '../../../core/theme/app_theme.dart';
 
@@ -110,23 +111,10 @@ class _SchemeListScreenState extends State<SchemeListScreen> {
   }
 
   Future<List<Map<String, dynamic>>> _fetchSchemes() async {
-    final Uri uri = Uri.parse(_schemeApiService.baseUrl);
-    final http.Response response = await http.get(uri);
+    final List<Map<String, dynamic>> schemes = await _schemeApiService
+        .fetchSchemes(<String, dynamic>{});
 
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception('Failed to load schemes');
-    }
-
-    final dynamic decodedBody = jsonDecode(response.body);
-    if (decodedBody is! List) {
-      throw Exception('Invalid response format');
-    }
-
-    return decodedBody
-        .whereType<Map>()
-        .map((dynamic item) => Map<String, dynamic>.from(item))
-        .map(_normalizeScheme)
-        .toList();
+    return schemes.map(_normalizeScheme).toList();
   }
 
   Map<String, dynamic> _normalizeScheme(Map<String, dynamic> scheme) {
@@ -159,48 +147,23 @@ class _SchemeListScreenState extends State<SchemeListScreen> {
     return value.trim().toLowerCase();
   }
 
-  bool _matchesCategory(Map<String, dynamic> scheme) {
+  List<Map<String, dynamic>> _filteredSchemes() {
     final String selectedCategory = _normalizeCategory(widget.category);
-    if (selectedCategory.isEmpty || selectedCategory == 'general') {
-      return true;
-    }
-
-    final String schemeCategory = _normalizeCategory(
-      scheme['category']?.toString() ?? '',
-    );
-    final Iterable<dynamic> eligibleCategories = scheme['eligibleCategories']
-        is Iterable
-        ? scheme['eligibleCategories'] as Iterable<dynamic>
-        : const <dynamic>[];
-
-    if (schemeCategory.contains(selectedCategory) ||
-        selectedCategory.contains(schemeCategory)) {
-      return true;
-    }
-
-    for (final dynamic value in eligibleCategories) {
-      final String category = _normalizeCategory(value?.toString() ?? '');
-      if (category.isEmpty) {
-        continue;
-      }
-
-      if (category.contains(selectedCategory) ||
-          selectedCategory.contains(category)) {
+    final List<Map<String, dynamic>> filtered = _schemes.where((scheme) {
+      if (selectedCategory.isEmpty || selectedCategory == 'general') {
         return true;
       }
-    }
 
-    return false;
-  }
-
-  List<Map<String, dynamic>> _filteredSchemes() {
-    final List<Map<String, dynamic>> filtered = _schemes
-        .where(_matchesCategory)
-        .toList();
+      final String schemeCategory = _normalizeCategory(
+        scheme['category']?.toString() ?? '',
+      );
+      return schemeCategory == selectedCategory;
+    }).toList();
 
     filtered.sort((Map<String, dynamic> left, Map<String, dynamic> right) {
-      return (left['name']?.toString() ?? '')
-          .compareTo(right['name']?.toString() ?? '');
+      return (left['name']?.toString() ?? '').compareTo(
+        right['name']?.toString() ?? '',
+      );
     });
 
     return filtered;
@@ -208,7 +171,8 @@ class _SchemeListScreenState extends State<SchemeListScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final String normalizedCategory = _normalizeCategory(widget.category).isEmpty
+    final String normalizedCategory =
+        _normalizeCategory(widget.category).isEmpty
         ? 'general'
         : _normalizeCategory(widget.category);
     final List<Map<String, dynamic>> schemes = _filteredSchemes();
@@ -260,9 +224,7 @@ class _SchemeListScreenState extends State<SchemeListScreen> {
               const SliverFillRemaining(
                 hasScrollBody: false,
                 child: Center(
-                  child: CircularProgressIndicator(
-                    color: AppTheme.primaryBlue,
-                  ),
+                  child: CircularProgressIndicator(color: AppTheme.primaryBlue),
                 ),
               )
             else if (schemes.isEmpty)
@@ -326,7 +288,10 @@ class _HeaderCard extends StatelessWidget {
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: AppTheme.softAccent,
                   borderRadius: BorderRadius.circular(999),
@@ -428,21 +393,22 @@ class _SchemeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final Scheme schemeData = Scheme.fromMap(scheme);
     final String title = (scheme['name'] as String?)?.trim().isNotEmpty == true
         ? scheme['name'].toString()
         : 'Scheme';
     final String description =
         (scheme['description'] as String?)?.trim().isNotEmpty == true
-            ? scheme['description'].toString()
-            : 'No description available.';
+        ? scheme['description'].toString()
+        : 'No description available.';
     final String category =
         (scheme['category'] as String?)?.trim().isNotEmpty == true
-            ? scheme['category'].toString()
-            : 'General';
+        ? scheme['category'].toString()
+        : 'General';
     final String benefit =
         (scheme['benefit'] as String?)?.trim().isNotEmpty == true
-            ? scheme['benefit'].toString()
-            : 'Benefit not listed';
+        ? scheme['benefit'].toString()
+        : 'Benefit not listed';
 
     return Container(
       padding: const EdgeInsets.all(22),
@@ -474,7 +440,10 @@ class _SchemeCard extends StatelessWidget {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: AppTheme.softAccent,
                   borderRadius: BorderRadius.circular(999),
@@ -506,6 +475,34 @@ class _SchemeCard extends StatelessWidget {
               fontSize: 13,
               fontWeight: FontWeight.w600,
               color: AppTheme.primaryText,
+            ),
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: () async {
+                final Uri url = Uri.parse(schemeData.portalUrl);
+                if (!await launchUrl(
+                  url,
+                  mode: LaunchMode.externalApplication,
+                )) {
+                  throw Exception('Could not launch $url');
+                }
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.primaryBlue,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                textStyle: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              child: const Text('Visit Official Portal'),
             ),
           ),
         ],

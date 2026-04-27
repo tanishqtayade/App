@@ -32,30 +32,31 @@ class AppTheme {
       onSurface: primaryText,
       onBackground: primaryText,
     ),
-    textTheme: GoogleFonts.plusJakartaSansTextTheme().copyWith(
-      headlineLarge: GoogleFonts.plusJakartaSans(
+    // Replaced plusJakartaSans with notoSans for Rupee (₹) and regional text support
+    textTheme: GoogleFonts.notoSansTextTheme().copyWith(
+      headlineLarge: GoogleFonts.notoSans(
         fontWeight: FontWeight.w800,
         color: primaryText,
       ),
-      headlineMedium: GoogleFonts.plusJakartaSans(
+      headlineMedium: GoogleFonts.notoSans(
         fontWeight: FontWeight.w800,
         color: primaryText,
       ),
-      headlineSmall: GoogleFonts.plusJakartaSans(
+      headlineSmall: GoogleFonts.notoSans(
         fontWeight: FontWeight.w700,
         color: primaryText,
       ),
-      titleLarge: GoogleFonts.plusJakartaSans(
+      titleLarge: GoogleFonts.notoSans(
         fontWeight: FontWeight.w700,
         color: primaryText,
       ),
-      titleMedium: GoogleFonts.plusJakartaSans(
+      titleMedium: GoogleFonts.notoSans(
         fontWeight: FontWeight.w700,
         color: primaryText,
       ),
-      bodyLarge: GoogleFonts.plusJakartaSans(color: primaryText),
-      bodyMedium: GoogleFonts.plusJakartaSans(color: secondaryText),
-      bodySmall: GoogleFonts.plusJakartaSans(color: secondaryText),
+      bodyLarge: GoogleFonts.notoSans(color: primaryText),
+      bodyMedium: GoogleFonts.notoSans(color: secondaryText),
+      bodySmall: GoogleFonts.notoSans(color: secondaryText),
     ),
     appBarTheme: const AppBarTheme(
       backgroundColor: Colors.transparent,
@@ -88,7 +89,7 @@ class AppTheme {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
         ),
-        textStyle: GoogleFonts.plusJakartaSans(
+        textStyle: GoogleFonts.notoSans(
           fontWeight: FontWeight.w700,
           fontSize: 16,
         ),
@@ -102,7 +103,7 @@ class AppTheme {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
         ),
-        textStyle: GoogleFonts.plusJakartaSans(
+        textStyle: GoogleFonts.notoSans(
           fontWeight: FontWeight.w700,
           fontSize: 16,
         ),
@@ -116,7 +117,7 @@ class AppTheme {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
         ),
-        textStyle: GoogleFonts.plusJakartaSans(
+        textStyle: GoogleFonts.notoSans(
           fontWeight: FontWeight.w700,
           fontSize: 16,
         ),
@@ -141,8 +142,8 @@ class AppTheme {
         borderRadius: BorderRadius.circular(16),
         borderSide: const BorderSide(color: focusedBorder, width: 1.4),
       ),
-      hintStyle: GoogleFonts.plusJakartaSans(color: secondaryText),
-      labelStyle: GoogleFonts.plusJakartaSans(color: secondaryText),
+      hintStyle: GoogleFonts.notoSans(color: secondaryText),
+      labelStyle: GoogleFonts.notoSans(color: secondaryText),
     ),
     listTileTheme: ListTileThemeData(
       shape: RoundedRectangleBorder(
@@ -163,7 +164,7 @@ class AppTheme {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(999),
       ),
-      labelStyle: GoogleFonts.plusJakartaSans(
+      labelStyle: GoogleFonts.notoSans(
         color: primaryText,
         fontWeight: FontWeight.w600,
       ),
@@ -181,7 +182,7 @@ class AppTheme {
     ),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: primaryText,
-      contentTextStyle: GoogleFonts.plusJakartaSans(color: Colors.white),
+      contentTextStyle: GoogleFonts.notoSans(color: Colors.white),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
       ),
