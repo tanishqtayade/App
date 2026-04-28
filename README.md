@@ -1,6 +1,4 @@
-Since you’re submitting for the Google Solution Challenge 2026, your README needs to look like a professional engineering document. It should highlight the Impact and the Google Technologies you used.
 
-Copy and paste the content below into your README.md file. I have tailored it specifically for Civic Bridge.
 
 Civic Bridge 🌉
 Bridging the Digital Divide: Connecting Marginalized Citizens to Essential Welfare.
